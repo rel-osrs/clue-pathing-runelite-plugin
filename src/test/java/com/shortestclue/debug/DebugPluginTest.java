@@ -8,6 +8,7 @@ import com.shortestclue.Peek;
 import com.shortestclue.ShortestClueConfig;
 import com.shortestclue.ShortestCluePlugin;
 import com.shortestclue.TestHooks;
+import com.shortestclue.TestTools;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -51,13 +52,26 @@ public class DebugPluginTest
 	{
 		has(ShortestCluePlugin.class, "stashUnits", "stashReturn", "currentDests", "killOutlines", "keyOnMap",
 			"CHICKEN_KEY_STEP", "stashOutline", "currentRequiredItems", "shownItems", "itemsQuery", "itemsQueryTicks",
-			"barbarianSpiritTicksLeft", "config", "hotCold", "barbarianSpiritUp()", "requiredItems()", "stashToOutline()");
+			"barbarianSpiritTicksLeft", "config", "hotCold", "clueScrollPlugin", "barbarianSpiritUp()", "requiredItems()", "stashToOutline()");
 		has(Class.forName("com.shortestclue.StashUnits"), "client", "filled");
 		has(Class.forName("com.shortestclue.StashReturn"), "client", "taken", "returning", "isStep()");
 		has(Class.forName("com.shortestclue.KillOutlines"), "npcIds");
 		has(Class.forName("com.shortestclue.StashOutline"), "unit", "text", "units");
 		has(Class.forName("com.shortestclue.HotColdHelper"), "solver", "plan", "readings", "landings", "pending");
 		has(ClueScrollPlugin.class, "inventoryItems", "resetClue()", "updateClue()");
+	}
+
+	/** RuneLite may start the debug plugin before Shortest Clue: its status waits instead of failing. */
+	@Test
+	public void waitsForShortestClueToStart()
+	{
+		ShortestCluePlugin plugin = new ShortestCluePlugin();
+		TestTools tools = new TestTools(plugin, null, null, null, null, () -> null);
+		assertFalse(tools.shortestClueStarted());
+		assertEquals("Shortest Clue hasn't started.", tools.status());
+		assertNull(tools.allSettings());
+		Peek.set(plugin, "clueScrollPlugin", new ClueScrollPlugin());
+		assertTrue(tools.shortestClueStarted());
 	}
 
 	@Test

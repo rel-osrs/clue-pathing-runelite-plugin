@@ -71,6 +71,12 @@ public class TestTools
 		this.fakeClue = fakeClue;
 	}
 
+	/** Whether Shortest Clue has started (it finds RuneLite's clue plugin then), so its clue places can be worked out. */
+	public boolean shortestClueStarted()
+	{
+		return Peek.get(plugin, "clueScrollPlugin") != null;
+	}
+
 	/** The clue Shortest Clue paths to: the one RuneLite's clue plugin holds (the picker puts its clue there). */
 	public ClueScroll currentClue()
 	{
@@ -457,6 +463,10 @@ public class TestTools
 	/** What the plugin is doing right now, in words. */
 	public String status()
 	{
+		if (!shortestClueStarted())
+		{
+			return "Shortest Clue hasn't started.";
+		}
 		ClueScroll clue = currentClue();
 		StringBuilder sb = new StringBuilder();
 		sb.append("Clue: ").append(clue == null ? "none" : clue == NoPlaceClue.INSTANCE ? "test clue with no place"
@@ -517,8 +527,13 @@ public class TestTools
 	 * What Shortest Clue would do now under each of the 8 on/off combinations of Require items, Remind to put STASH
 	 * items back and Clear path when clue lost, worked out side by side without changing the real settings.
 	 */
+	@Nullable
 	public String allSettings()
 	{
+		if (!shortestClueStarted())
+		{
+			return null;
+		}
 		ClueScroll clue = currentClue();
 		ShortestClueConfig real = Peek.get(plugin, "config");
 		StringBuilder sb = new StringBuilder();

@@ -85,9 +85,14 @@ public class DebugClueController
 	void start()
 	{
 		// Resolving clue destinations reads varbits and must happen on the client thread, then the Swing panels are
-		// built back on the EDT
+		// built back on the EDT. RuneLite may start this plugin before Shortest Clue: until Shortest Clue has
+		// started, it can't resolve them, so this waits (tick by tick)
 		this.clientThread.invoke(() ->
 		{
+			if (!this.tools.shortestClueStarted())
+			{
+				return false;
+			}
 			final List<CluePickerPanel.ClueEntry> list = ClueDebugInfo.buildClueEntries(this.clueScrollPlugin,
 				this.plugin::computeDestinations);
 			SwingUtilities.invokeLater(() ->
@@ -103,6 +108,7 @@ public class DebugClueController
 				this.clientToolbar.addNavigation(this.navButton);
 				updateTestPanel();
 			});
+			return true;
 		});
 		updateMapOverlay();
 	}
@@ -234,6 +240,10 @@ public class DebugClueController
 	 */
 	void onGameTick()
 	{
+		if (!this.tools.shortestClueStarted())
+		{
+			return;
+		}
 		ClueScroll active = this.clueScrollPlugin.getClue();
 		if (this.fakeClue != null && active != this.fakeClue)
 		{
