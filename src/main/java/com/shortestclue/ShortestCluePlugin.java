@@ -14,15 +14,12 @@ import java.util.Set;
 import java.util.function.IntPredicate;
 
 import com.google.inject.Provides;
-import com.shortestclue.debug.DebugClueController;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
-import net.runelite.api.events.WidgetLoaded;
-import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.client.callback.ClientThread;
@@ -33,7 +30,6 @@ import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.PluginMessage;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemVariationMapping;
-import net.runelite.client.input.MouseManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDependency;
 import net.runelite.client.plugins.PluginDescriptor;
@@ -50,9 +46,7 @@ import net.runelite.client.plugins.cluescrolls.clues.LocationsClueScroll;
 import net.runelite.client.plugins.cluescrolls.clues.SkillChallengeClue;
 import net.runelite.client.plugins.cluescrolls.clues.emote.STASHUnit;
 import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirement;
-import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.overlay.OverlayManager;
-import net.runelite.client.ui.overlay.worldmap.WorldMapOverlay;
 import net.runelite.client.ui.overlay.worldmap.WorldMapPointManager;
 
 @PluginDescriptor(
@@ -86,9 +80,6 @@ public class ShortestCluePlugin extends Plugin
 	private ShortestClueConfig config;
 
 	@Inject
-	private ClientToolbar clientToolbar;
-
-	@Inject
 	private ClientThread clientThread;
 
 	@Inject
@@ -101,12 +92,6 @@ public class ShortestCluePlugin extends Plugin
 	private OverlayManager overlayManager;
 
 	@Inject
-	private WorldMapOverlay worldMapOverlay;
-
-	@Inject
-	private MouseManager mouseManager;
-
-	@Inject
 	private StashUnits stashUnits;
 
 	@Inject
@@ -117,11 +102,6 @@ public class ShortestCluePlugin extends Plugin
 
 	@Inject
 	private StashOutline stashOutline;
-
-	private DebugClueController debugController;
-
-	/** The real clue last seen, to tell when another one is picked up or read. */
-	private ClueScroll lastRealClue;
 
 	@Inject
 	private KillOutlines killOutlines;
@@ -589,21 +569,6 @@ public class ShortestCluePlugin extends Plugin
 		this.currentDests = new HashSet<>();
 	}
 
-	private DebugClueController debug()
-	{
-		if (this.debugController == null)
-		{
-			this.debugController = new DebugClueController(this, client, config, clientToolbar, clientThread,
-				itemManager, worldMapPointManager, overlayManager, worldMapOverlay, mouseManager);
-		}
-		return this.debugController;
-	}
-
-	public ClueScrollPlugin getClueScrollPlugin()
-	{
-		return clueScrollPlugin;
-	}
-
 	boolean isStashUnknown()
 	{
 		return stashUnknown;
@@ -632,11 +597,6 @@ public class ShortestCluePlugin extends Plugin
 			stashUnits.load();
 			stashReturn.load();
 		});
-		if (config.showDebugPanel())
-		{
-			debug().installPanel();
-		}
-		debug().updateMapOverlay();
 		killOutlines.startUp();
 	}
 
@@ -648,7 +608,6 @@ public class ShortestCluePlugin extends Plugin
 			return;
 		}
 
-		debug().handleConfigChanged(event.getKey(), event.getNewValue());
 		if (event.getKey().equals("highlightColor"))
 		{
 			clientThread.invoke(killOutlines::rebuild);
@@ -671,23 +630,6 @@ public class ShortestCluePlugin extends Plugin
 		stashUnknown = false;
 		showKeyOnMap(null);
 		killOutlines.shutDown();
-		if (this.debugController != null)
-		{
-			this.debugController.shutdown();
-			this.debugController = null;
-		}
-	}
-
-	@Subscribe
-	public void onWidgetLoaded(WidgetLoaded event)
-	{
-		int group = event.getGroupId();
-		if (group == InterfaceID.TRAIL_CLUETEXT || (group >= InterfaceID.TRAIL_MAP01 && group <= InterfaceID.TRAIL_MAP11))
-		{
-			// A real clue scroll read (the same clue again too, such as a hot/cold clue read again): it is the active
-			// clue again, not the debug picker's fake one
-			debug().clearFakeClue();
-		}
 	}
 
 	@Subscribe
@@ -703,15 +645,7 @@ public class ShortestCluePlugin extends Plugin
 			}
 		}
 
-		ClueScroll real = clueService.getClue();
-		if (real != null && real != lastRealClue)
-		{
-			// Another real clue, picked up or read: it wins over the debug picker's fake one
-			debug().clearFakeClue();
-		}
-		lastRealClue = real;
-
-		ClueScroll clue = debug().getFakeClue() != null ? debug().getFakeClue() : real;
+		ClueScroll clue = clueService.getClue();
 		// With hot/cold help off, a hot/cold clue paths to its spots like any other clue with several places
 		hotCold.update(config.hotColdHelp() ? clue : null, hasAny(HotColdHelper.DEVICES));
 		updateBarbarianSpirit(clue);
@@ -731,7 +665,6 @@ public class ShortestCluePlugin extends Plugin
 			{
 				pathFor(putBack, unitTiles, List.of());
 			}
-			debug().updateFakeClueMapPoints(clue);
 			return;
 		}
 
@@ -740,7 +673,6 @@ public class ShortestCluePlugin extends Plugin
 			// No answer or bank change brings back a path for a clue that's gone
 			itemsQuery = null;
 			shownItems = null;
-			debug().updateFakeClueMapPoints(null);
 			if (config.clearPathOnClueLost())
 			{
 				clearPathIfOurs();
@@ -751,7 +683,6 @@ public class ShortestCluePlugin extends Plugin
 		if (clue instanceof HotColdClue && hotCold.waiting())
 		{
 			// A new path now would cancel Shortest Path's answers about the teleports to try
-			debug().updateFakeClueMapPoints(clue);
 			return;
 		}
 
@@ -763,7 +694,6 @@ public class ShortestCluePlugin extends Plugin
 		catch (Exception e)
 		{
 			log.warn("Failed to resolve clue destinations for {}", clue.getClass().getSimpleName(), e);
-			debug().updateFakeClueMapPoints(null);
 			clearPathIfOurs();
 			return;
 		}
@@ -791,7 +721,6 @@ public class ShortestCluePlugin extends Plugin
 			}
 		}
 
-		debug().updateFakeClueMapPoints(clue);
 	}
 
 	/**
@@ -1279,14 +1208,6 @@ public class ShortestCluePlugin extends Plugin
 		}
 		KeyStep keyStep = KEY_STEPS.get(((CrypticClue) clue).getText());
 		return keyStep != null && !inventoryContains(keyStep.keyItemId) ? keyStep : null;
-	}
-
-	/**
-	 * The tiles where a key is on the world map; none when no key is shown.
-	 */
-	public Set<WorldPoint> keyMapLocations()
-	{
-		return keyOnMap == null || keyOnMap == CHICKEN_KEY_STEP ? Set.of() : keyOnMap.npcLocations;
 	}
 
 	/**

@@ -10,5 +10,6 @@ A RuneLite plugin that integrates with the Shortest Path plugin to find and disp
 
 ## Testing
 
-See [docs/TESTING.md](docs/TESTING.md): the automated tests, the debug clue picker, and the separate
-`test-tools` branch with a test panel that can pretend items, STASH units and hot/cold clues.
+See [docs/TESTING.md](docs/TESTING.md): the automated tests, and the Shortest Clue Debug plugin (in `src/test`
+only, never in the plugin jar) with a clue picker and a test panel that can pretend items, STASH units and hot/cold
+clues.

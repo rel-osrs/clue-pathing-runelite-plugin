@@ -5,47 +5,12 @@ import net.runelite.client.config.Alpha;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
-import net.runelite.client.config.ConfigSection;
 import net.runelite.client.config.Range;
 import net.runelite.client.config.Units;
 
 @ConfigGroup("shortestclue")
 public interface ShortestClueConfig extends Config
 {
-	@ConfigSection(
-		name = "Debug",
-		description = "Settings for testing and debugging clue pathing",
-		position = 10
-	)
-	String debugSection = "debug";
-
-	@ConfigItem(
-		keyName = "showDebugPanel",
-		name = "Show debug clue picker",
-		description = "Adds a sidebar panel that makes any clue<br>"
-			+ "the active one, for testing paths.",
-		position = 0,
-		section = debugSection
-	)
-	default boolean showDebugPanel()
-	{
-		return false;
-	}
-
-	@ConfigItem(
-		keyName = "showDebugMapIcons",
-		name = "Show clue icons on world map",
-		description = "While the debug picker is open, shows each<br>"
-			+ "clue in its list on the world map. Click an<br>"
-			+ "icon to make that clue the active one.",
-		position = 1,
-		section = debugSection
-	)
-	default boolean showDebugMapIcons()
-	{
-		return false;
-	}
-
 	@ConfigItem(
 		keyName = "clearPathOnClueLost",
 		name = "Clear path when clue lost",
