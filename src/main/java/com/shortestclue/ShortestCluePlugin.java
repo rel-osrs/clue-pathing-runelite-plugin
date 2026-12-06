@@ -658,12 +658,15 @@ public class ShortestCluePlugin extends Plugin
 		STASHUnit putBack = stashReturn.update(clue);
 		STASHUnit visit = stashToOutline(clue, putBack);
 		stashOutline.show(visit, visit == null ? null : visit == putBack ? StashOutline.PUT_AWAY : StashOutline.TAKE_OUT);
-		if (putBack != null)
+		// Else an emote clue's items waiting in its STASH unit: the path goes there first, then to the emote spot
+		STASHUnit unitFirst = putBack != null ? putBack : stashToTakeOutOf(clue);
+		if (unitFirst != null)
 		{
-			Set<WorldPoint> unitTiles = new HashSet<>(Arrays.asList(putBack.getWorldPoints()));
+			Set<WorldPoint> unitTiles = new HashSet<>(Arrays.asList(unitFirst.getWorldPoints()));
 			if (!unitTiles.equals(this.currentDests) || !this.currentRequiredItems.isEmpty())
 			{
-				pathFor(putBack, unitTiles, List.of());
+				// Taking out is a leg of the clue's own path, so the emote spot follows without a clear
+				pathFor(unitFirst == putBack ? putBack : clue, unitTiles, List.of());
 			}
 			return;
 		}
@@ -763,16 +766,43 @@ public class ShortestCluePlugin extends Plugin
 	}
 
 	/**
-	 * The emote clue's items that the player neither wears nor carries, worked out again only when the clue or
-	 * those items change. None when they wait in the clue's STASH unit.
+	 * The emote clue's items Shortest Path brings: none when they wait in the clue's STASH unit.
 	 */
 	private List<Set<Integer>> emoteItems(EmoteClue clue)
 	{
-		if (stashUnits.isFilled(clue.getStashUnit()))
-		{
-			return List.of();
-		}
+		return stashUnits.isFilled(clue.getStashUnit()) ? List.of() : emoteItemsMissing(clue);
+	}
 
+	/**
+	 * The emote clue's STASH unit to take the items out of before going to the emote spot, or null: see
+	 * {@link #takeOutFirst}.
+	 */
+	private STASHUnit stashToTakeOutOf(ClueScroll clue)
+	{
+		if (!config.requireItems() || !(clue instanceof EmoteClue))
+		{
+			return null;
+		}
+		EmoteClue emote = (EmoteClue) clue;
+		boolean filled = stashUnits.isFilled(emote.getStashUnit());
+		return takeOutFirst(filled, filled ? emoteItemsMissing(emote) : List.of()) ? emote.getStashUnit() : null;
+	}
+
+	/**
+	 * Whether the path goes to the emote clue's STASH unit before the emote spot: the unit holds the items and the
+	 * player doesn't already wear and carry all of them (e.g. a second set, or a search that wasn't noticed).
+	 */
+	static boolean takeOutFirst(boolean filled, List<Set<Integer>> missing)
+	{
+		return filled && !missing.isEmpty();
+	}
+
+	/**
+	 * The emote clue's items that the player neither wears nor carries, worked out again only when the clue or
+	 * those items change.
+	 */
+	private List<Set<Integer>> emoteItemsMissing(EmoteClue clue)
+	{
 		Item[] carried = carriedItems();
 		if (clue != emoteItemsClue || !Arrays.equals(carried, emoteItemsCarried))
 		{
