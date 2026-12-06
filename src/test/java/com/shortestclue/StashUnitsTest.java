@@ -7,8 +7,10 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.Map;
 import java.util.function.IntUnaryOperator;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.client.plugins.cluescrolls.clues.emote.STASHUnit;
 import org.junit.Test;
 
 public class StashUnitsTest
@@ -96,5 +98,15 @@ public class StashUnitsTest
 		assertEquals(units, StashUnits.decode("28958:1,28959:0"));
 		assertEquals(Map.of(28958, true), StashUnits.decode("28958:1,x:0,28960:2,28961"));
 		assertEquals(Map.of(), StashUnits.decode(null));
+	}
+
+	@Test
+	public void searchCountsOnceThePlayerStandsNextToTheUnit()
+	{
+		STASHUnit unit = STASHUnit.FINE_CLOTHES_ENTRANCE;
+		WorldPoint at = unit.getWorldPoints()[0];
+		assertTrue(StashUnits.isNear(at.dx(2).dy(-2), unit));
+		assertFalse(StashUnits.isNear(at.dx(3), unit));
+		assertFalse("another plane", StashUnits.isNear(at.dz(1), unit));
 	}
 }

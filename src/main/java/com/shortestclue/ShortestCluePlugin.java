@@ -1,5 +1,6 @@
 package com.shortestclue;
 
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -41,6 +42,7 @@ import net.runelite.client.plugins.cluescrolls.clues.ClueScroll;
 import net.runelite.client.plugins.cluescrolls.clues.EmoteClue;
 import net.runelite.client.plugins.cluescrolls.clues.CrypticClue;
 import net.runelite.client.plugins.cluescrolls.clues.FaloTheBardClue;
+import net.runelite.client.plugins.cluescrolls.clues.HotColdClue;
 import net.runelite.client.plugins.cluescrolls.clues.LocationClueScroll;
 import net.runelite.client.plugins.cluescrolls.clues.LocationsClueScroll;
 import net.runelite.client.plugins.cluescrolls.clues.SkillChallengeClue;
@@ -111,9 +113,24 @@ public class ShortestCluePlugin extends Plugin
 	@Inject
 	private StashReturn stashReturn;
 
+	@Inject
+	private StashOutline stashOutline;
+
 	private DebugClueController debugController;
 
+	@Inject
+	private KillOutlines killOutlines;
+
+	@Inject
+	private HotColdHelper hotCold;
+
+	@Inject
+	private FeelOverlay feelOverlay;
+
 	private Set<WorldPoint> currentDests;
+
+	// What the path shown is for: the clue, or the STASH unit the last clue's items go back in
+	private Object pathOwner;
 
 	private List<Set<Integer>> currentRequiredItems = List.of();
 
@@ -149,6 +166,11 @@ public class ShortestCluePlugin extends Plugin
 	 * Whether the emote clue's STASH unit is built but not known to be filled or empty.
 	 */
 	private volatile boolean stashUnknown;
+
+	/**
+	 * The key step whose key is on the world map, or null.
+	 */
+	private KeyStep keyOnMap;
 
 	/**
 	 * Clue steps that are only reachable through the Wilderness, so their path is
@@ -364,6 +386,48 @@ public class ShortestCluePlugin extends Plugin
 
 	static final Set<Integer> MANGLED_BONES = Set.of(ItemID.BRUT_BARBARIAN_BONES_BAD);
 
+	/** The confused and lost barbarians, whose mangled bones the barbarian spirit step needs (game cache NPCs). */
+	static final Set<Integer> MANGLED_BONES_BARBARIAN_NPCS = Set.of(2920, 2921);
+
+	/** The ferocious barbarian spirit (the game cache's clue helper table 20, row 822). */
+	static final Set<Integer> BARBARIAN_SPIRIT_NPCS = Set.of(5566);
+
+	/**
+	 * The NPCs that count for each kill step, keyed by the clue text, from the game cache's clue helper table for
+	 * kill steps (table 20, cache 2777; row in the comment). The barbarian spirit step is handled on its own.
+	 */
+	static final Map<String, Set<Integer>> KILL_NPCS = Map.ofEntries(
+		// Row 818: Deviant, Repugnant, Aberrant and Abhorrent spectre
+		Map.entry("You'll have to plug your nose if you use this source of herbs.", Set.of(7279, 7403, 2, 3, 4, 5, 6, 7, 7402)),
+		// Row 819: Ankou, Dark Ankou
+		Map.entry("Ghostly bones.", Set.of(7257, 7296, 2514, 2515, 2516, 2517, 2518, 2519, 6608, 7864)),
+		// Row 820: Waterfiend
+		Map.entry("Let's hope you don't meet a watery death when you encounter this fiend.", Set.of(2916, 2917)),
+		// Row 821: Basilisk Youngling, Basilisk, Monstrous Basilisk, Basilisk Knight, Bakuna, Typhor, Vritra
+		Map.entry("Reflection is the weakness for these eyes of evil.",
+			Set.of(9282, 9283, 9284, 9285, 9286, 9287, 9288, 9293, 9294, 9295, 9296, 9297, 417, 418)),
+		// Row 823: Rock Crab
+		Map.entry("You might have to turn over a few stones to progress.", Set.of(100, 102)),
+		// Row 824: Bloodveld, Mutated Bloodveld
+		Map.entry("You'll get licked.", Set.of(3138, 7276, 9610, 9611, 484, 485, 486, 487)),
+		// Row 825: Aviansie
+		Map.entry("You will have to fly high where a sword cannot help you.",
+			Set.of(3169, 3170, 3171, 3172, 3173, 3174, 3175, 3176, 3177, 3178, 3179, 3180, 3181, 3182, 3183)),
+		// Row 826: Green dragon, Brutal green dragon
+		Map.entry("Mix yellow with blue and add heat, make sure you bring protection.",
+			Set.of(7868, 7869, 7870, 260, 261, 262, 263, 264, 2918)),
+		// Row 827: Crocodile
+		Map.entry("In a while...", Set.of(4184)),
+		// Row 828: Cerberus, Hellhound
+		Map.entry("A demon's best friend holds the next step of this clue.", Set.of(5862, 7256, 7877, 104, 105)),
+		// Row 3688: Frost Nagua
+		Map.entry("Banish a chilling spirit.", Set.of(13788)),
+		// Row 5181: Earthen Nagua
+		Map.entry("Crush the spirited earth.", Set.of(14420, 14421)),
+		// Row 7070: Shellbane gryphon (RuneLite has its place)
+		Map.entry("Their bane awaits, but don't be going in there without permission.", Set.of(14860))
+	);
+
 	/**
 	 * Game ticks (3 minutes) the path stays at the pyre after the mangled bones leave the inventory: burning them
 	 * takes the bones and the logs, and the spirit disappears if not killed within about 3 minutes, after which new
@@ -445,6 +509,9 @@ public class ShortestCluePlugin extends Plugin
 		new WorldPoint(1242, 3136, 0)  // Tal Teklan
 	};
 
+	/** Any chicken drops this step's key, so its spots aren't marked on the world map. */
+	private static final KeyStep CHICKEN_KEY_STEP = new KeyStep(ItemID.TRAIL_CLUE_MEDIUM_RIDDLE004_KEY, CHICKENS);
+
 	/**
 	 * Clue steps whose chest or drawers need a key that an NPC drops, keyed by the clue text. Until the key
 	 * is in the inventory, the path goes to the NPC first. The key and the NPC's tile come from
@@ -478,7 +545,7 @@ public class ShortestCluePlugin extends Plugin
 			new KeyStep(ItemID.TRAIL_CLUE_MEDIUM_RIDDLE007_KEY, new WorldPoint(2794, 3185, 0))),
 		// Chicken, anywhere
 		Map.entry("In a town where everyone has perfect vision, seek some locked drawers in a house that sits opposite a workshop.",
-			new KeyStep(ItemID.TRAIL_CLUE_MEDIUM_RIDDLE004_KEY, CHICKENS)),
+			CHICKEN_KEY_STEP),
 		// Hill Giant
 		Map.entry("A graceful man of many colours, his crates must be full of many delights.",
 			new KeyStep(ItemID.TRAIL_CLUE_MEDIUM_RIDDLE017_KEY, new WorldPoint(1444, 3613, 0))),
@@ -549,7 +616,12 @@ public class ShortestCluePlugin extends Plugin
 			.orElse(null);
 		eventBus.register(stashUnits);
 		eventBus.register(stashReturn);
+		eventBus.register(stashOutline);
+		eventBus.register(hotCold);
+		hotCold.setQuerySender(this::askForRoute);
 		overlayManager.add(stashOverlay);
+		overlayManager.add(stashOutline);
+		overlayManager.add(feelOverlay);
 		clientThread.invoke(() ->
 		{
 			stashUnits.load();
@@ -560,6 +632,7 @@ public class ShortestCluePlugin extends Plugin
 			debug().installPanel();
 		}
 		debug().updateMapOverlay();
+		killOutlines.startUp();
 	}
 
 	@Subscribe
@@ -571,6 +644,10 @@ public class ShortestCluePlugin extends Plugin
 		}
 
 		debug().handleConfigChanged(event.getKey(), event.getNewValue());
+		if (event.getKey().equals("highlightColor"))
+		{
+			clientThread.invoke(killOutlines::rebuild);
+		}
 	}
 
 	@Override
@@ -579,8 +656,16 @@ public class ShortestCluePlugin extends Plugin
 		clearPathIfOurs();
 		eventBus.unregister(stashUnits);
 		eventBus.unregister(stashReturn);
+		eventBus.unregister(stashOutline);
+		eventBus.unregister(hotCold);
 		overlayManager.remove(stashOverlay);
+		overlayManager.remove(stashOutline);
+		overlayManager.remove(feelOverlay);
+		hotCold.update(null, false);
+		stashOutline.clear();
 		stashUnknown = false;
+		showKeyOnMap(null);
+		killOutlines.shutDown();
 		if (this.debugController != null)
 		{
 			this.debugController.shutdown();
@@ -602,18 +687,23 @@ public class ShortestCluePlugin extends Plugin
 		}
 
 		ClueScroll clue = debug().getFakeClue() != null ? debug().getFakeClue() : clueService.getClue();
+		hotCold.update(clue, hasAny(HotColdHelper.DEVICES));
 		updateBarbarianSpirit(clue);
+		killOutlines.show(npcsToKill(clue));
+		showKeyOnMap(clue == null ? null : keyStepToGet(clue));
 		stashUnknown = config.requireItems() && clue instanceof EmoteClue
 			&& stashUnits.isUnknown(((EmoteClue) clue).getStashUnit());
 
 		// The items taken out of a STASH unit for the last step go back in first
 		STASHUnit putBack = stashReturn.update(clue);
+		STASHUnit visit = stashToOutline(clue, putBack);
+		stashOutline.show(visit, visit == null ? null : visit == putBack ? StashOutline.PUT_AWAY : StashOutline.TAKE_OUT);
 		if (putBack != null)
 		{
 			Set<WorldPoint> unitTiles = new HashSet<>(Arrays.asList(putBack.getWorldPoints()));
 			if (!unitTiles.equals(this.currentDests) || !this.currentRequiredItems.isEmpty())
 			{
-				pathTo(unitTiles, List.of());
+				pathFor(putBack, unitTiles, List.of());
 			}
 			debug().updateFakeClueMapPoints(clue);
 			return;
@@ -629,6 +719,13 @@ public class ShortestCluePlugin extends Plugin
 			{
 				clearPathIfOurs();
 			}
+			return;
+		}
+
+		if (clue instanceof HotColdClue && hotCold.waiting())
+		{
+			// A new path now would cancel Shortest Path's answers about the teleports to try
+			debug().updateFakeClueMapPoints(clue);
 			return;
 		}
 
@@ -651,7 +748,7 @@ public class ShortestCluePlugin extends Plugin
 			clearPathIfOurs();
 		}
 		else if (!newDests.equals(this.currentDests) || !requiredItems.equals(this.currentRequiredItems)) {
-			pathTo(newDests, requiredItems);
+			pathFor(clue, newDests, requiredItems);
 		}
 		else if (itemsQuery == null && !newDests.isEmpty())
 		{
@@ -672,12 +769,30 @@ public class ShortestCluePlugin extends Plugin
 	}
 
 	/**
+	 * The STASH unit that needs a visit: the one to put the last clue's items back in, else the emote clue's unit
+	 * while it holds the items; else null.
+	 */
+	private STASHUnit stashToOutline(ClueScroll clue, STASHUnit putBack)
+	{
+		if (putBack != null)
+		{
+			return putBack;
+		}
+		if (clue instanceof EmoteClue && stashUnits.isFilled(((EmoteClue) clue).getStashUnit()))
+		{
+			return ((EmoteClue) clue).getStashUnit();
+		}
+		return null;
+	}
+
+	/**
 	 * The items needed for the clue step, as groups: every group is needed, and any one item of a group will do.
 	 */
 	private List<Set<Integer>> requiredItems(ClueScroll clue)
 	{
 		List<Set<Integer>> items = new ArrayList<>();
-		if (config.requireItems() && clue.isRequiresSpade())
+		// On a hot/cold clue, the spade waits until the path goes to a spot to dig instead of a tile to feel on
+		if (config.requireItems() && clue.isRequiresSpade() && !(clue instanceof HotColdClue && hotCold.feeling()))
 		{
 			items.add(Set.of(ItemID.SPADE));
 		}
@@ -837,6 +952,24 @@ public class ShortestCluePlugin extends Plugin
 		}
 	}
 
+	/**
+	 * The NPCs (ids) the clue step needs killed now: on the barbarian spirit step the barbarians until the bones are
+	 * carried, then the spirit.
+	 */
+	Set<Integer> npcsToKill(ClueScroll clue)
+	{
+		if (!(clue instanceof CrypticClue))
+		{
+			return Set.of();
+		}
+		String text = ((CrypticClue) clue).getText();
+		if (BARBARIAN_SPIRIT_STEP.equals(text))
+		{
+			return hasAny(MANGLED_BONES) || barbarianSpiritUp() ? BARBARIAN_SPIRIT_NPCS : MANGLED_BONES_BARBARIAN_NPCS;
+		}
+		return KILL_NPCS.getOrDefault(text, Set.of());
+	}
+
 	/** Whether the mangled bones were burned less than the spirit's time ago, so the spirit is at the pyre. */
 	private boolean barbarianSpiritUp()
 	{
@@ -853,6 +986,27 @@ public class ShortestCluePlugin extends Plugin
 		}
 		this.currentDests.clear();
 		eventBus.post(new PluginMessage("shortestpath", "clear", new HashMap<>()));
+	}
+
+	/**
+	 * Paths for this clue, or for the trip back to this STASH unit. A path for something else than the one shown
+	 * clears the old one first: a new path alone didn't always replace a route the player never got to the end of.
+	 * A new target for the same clue, like the drawers once the key is carried, is sent without a clear.
+	 */
+	private void pathFor(Object owner, Set<WorldPoint> targets, List<Set<Integer>> requiredItems)
+	{
+		if (clearsFirst(owner, this.pathOwner, this.currentDests))
+		{
+			clearPathIfOurs();
+		}
+		this.pathOwner = owner;
+		pathTo(targets, requiredItems);
+	}
+
+	/** Whether a path for this owner clears the one shown first: one is shown, and it's for something else. */
+	static boolean clearsFirst(Object owner, Object shownOwner, Set<WorldPoint> shownTargets)
+	{
+		return !shownTargets.isEmpty() && owner != shownOwner;
 	}
 
 	/**
@@ -941,6 +1095,23 @@ public class ShortestCluePlugin extends Plugin
 		eventBus.post(new PluginMessage("shortestpath", "query", data));
 	}
 
+	/**
+	 * Asks Shortest Path, without showing a path, for the route to the nearest of these targets. It answers with a
+	 * "result" message carrying this id.
+	 */
+	private void askForRoute(String id, Set<WorldPoint> targets)
+	{
+		if (client.getLocalPlayer() == null)
+		{
+			return;
+		}
+		Map<String, Object> data = new HashMap<>();
+		data.put("id", id);
+		data.put("start", client.getLocalPlayer().getWorldLocation());
+		data.put("target", targetMaps(targets, List.of()));
+		eventBus.post(new PluginMessage("shortestpath", "query", data));
+	}
+
 	@Subscribe
 	public void onPluginMessage(PluginMessage event)
 	{
@@ -949,6 +1120,10 @@ public class ShortestCluePlugin extends Plugin
 			return;
 		}
 		Map<String, Object> data = event.getData();
+		if (data != null && hotCold.onResult(data))
+		{
+			return;
+		}
 		if (this.itemsQuery == null || data == null || !this.itemsQuery.equals(data.get("id")))
 		{
 			return;
@@ -1067,10 +1242,72 @@ public class ShortestCluePlugin extends Plugin
 		return false;
 	}
 
+	/**
+	 * The clue's key step while its key isn't carried yet, else null.
+	 */
+	private KeyStep keyStepToGet(ClueScroll clue)
+	{
+		if (!(clue instanceof CrypticClue))
+		{
+			return null;
+		}
+		KeyStep keyStep = KEY_STEPS.get(((CrypticClue) clue).getText());
+		return keyStep != null && !inventoryContains(keyStep.keyItemId) ? keyStep : null;
+	}
+
+	/**
+	 * The tiles where a key is on the world map; none when no key is shown.
+	 */
+	public Set<WorldPoint> keyMapLocations()
+	{
+		return keyOnMap == null || keyOnMap == CHICKEN_KEY_STEP ? Set.of() : keyOnMap.npcLocations;
+	}
+
+	/**
+	 * Puts the key on the world map where the NPCs that drop it are, or takes it off (null). The points are only
+	 * rebuilt when the step changes, so they don't flicker at the map's edge.
+	 */
+	private void showKeyOnMap(KeyStep keyStep)
+	{
+		if (keyStep == keyOnMap)
+		{
+			return;
+		}
+		keyOnMap = keyStep;
+		worldMapPointManager.removeIf(KeyMapPoint.class::isInstance);
+		if (keyStep != null && keyStep != CHICKEN_KEY_STEP)
+		{
+			BufferedImage keyImage = itemManager.getImage(keyStep.keyItemId);
+			for (WorldPoint npcLocation : keyStep.npcLocations)
+			{
+				worldMapPointManager.add(new KeyMapPoint(npcLocation, keyImage, keyStep.npcLocations.size() == 1));
+			}
+		}
+	}
+
 	public Set<WorldPoint> computeDestinations(ClueScroll clue)
 	{
 		Set<WorldPoint> newDests = new HashSet<>();
-		if (clue instanceof LocationsClueScroll)
+		HotColdPlanner.Plan feel = clue instanceof HotColdClue ? hotCold.plan() : null;
+		if (feel != null && feel.feelAt != null)
+		{
+			// The tile to feel the strange device on next; once no reading clears enough, the spots still possible
+			newDests.add(feel.feelAt);
+			return newDests;
+		}
+		if (clue instanceof HotColdClue)
+		{
+			// The spots still possible, those in the Wilderness only when every one left is there
+			for (WorldPoint wp : HotColdPlanner.outsideWildernessFirst(Arrays.asList(
+				((HotColdClue)clue).getLocations(clueScrollPlugin))))
+			{
+				if (wp != null)
+				{
+					newDests.add(applyRemap(wp));
+				}
+			}
+		}
+		else if (clue instanceof LocationsClueScroll)
 		{
 			for (WorldPoint wp : ((LocationsClueScroll)clue).getLocations(clueScrollPlugin))
 			{
@@ -1101,15 +1338,12 @@ public class ShortestCluePlugin extends Plugin
 				newDests.addAll(KILL_LOCATIONS.getOrDefault(text, Set.of()));
 			}
 		}
-		if (clue instanceof CrypticClue)
+		KeyStep keyStep = keyStepToGet(clue);
+		if (keyStep != null)
 		{
-			KeyStep keyStep = KEY_STEPS.get(((CrypticClue)clue).getText());
-			if (keyStep != null && !inventoryContains(keyStep.keyItemId))
-			{
-				// Get the key first; once it is picked up, the path goes on to the chest
-				newDests.clear();
-				newDests.addAll(keyStep.npcLocations);
-			}
+			// Get the key first; once it is picked up, the path goes on to the chest
+			newDests.clear();
+			newDests.addAll(keyStep.npcLocations);
 		}
 		if (clue instanceof FaloTheBardClue) {
 			newDests.add(FALO_THE_BARD_LOCATION);

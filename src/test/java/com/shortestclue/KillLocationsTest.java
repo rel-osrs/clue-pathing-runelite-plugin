@@ -112,6 +112,41 @@ public class KillLocationsTest
 			carrying(ItemID.DRAGON_AXE, ItemID.TINDERBOX).killItemsNeeded(pyre));
 	}
 
+	@Test
+	public void everyKillStepOutlinesItsMonsters()
+	{
+		for (Map.Entry<String, Set<Integer>> entry : ShortestCluePlugin.KILL_NPCS.entrySet())
+		{
+			assertNotNull("No RuneLite clue has this text: " + entry.getKey(), CrypticClue.forText(entry.getKey()));
+			assertFalse(entry.getValue().isEmpty());
+		}
+		for (String text : ShortestCluePlugin.KILL_LOCATIONS.keySet())
+		{
+			assertTrue("No monsters to outline for: " + text, ShortestCluePlugin.KILL_NPCS.containsKey(text));
+			assertEquals(ShortestCluePlugin.KILL_NPCS.get(text), carrying().npcsToKill(CrypticClue.forText(text)));
+		}
+		assertEquals(Set.of(), carrying().npcsToKill(null));
+		assertEquals("a step without a kill", Set.of(), carrying().npcsToKill(CrypticClue.forText("Probably filled with wizards socks.")));
+	}
+
+	@Test
+	public void barbarianSpiritStepOutlinesTheBarbariansThenTheSpirit()
+	{
+		CrypticClue clue = CrypticClue.forText(ShortestCluePlugin.BARBARIAN_SPIRIT_STEP);
+		Set<Integer> carried = new HashSet<>();
+		ShortestCluePlugin plugin = carrying(carried);
+		assertEquals(ShortestCluePlugin.MANGLED_BONES_BARBARIAN_NPCS, plugin.npcsToKill(clue));
+
+		carried.add(ItemID.BRUT_BARBARIAN_BONES_BAD);
+		plugin.updateBarbarianSpirit(clue);
+		assertEquals(ShortestCluePlugin.BARBARIAN_SPIRIT_NPCS, plugin.npcsToKill(clue));
+
+		// Burned: the spirit stays outlined while it's up
+		carried.clear();
+		plugin.updateBarbarianSpirit(clue);
+		assertEquals(ShortestCluePlugin.BARBARIAN_SPIRIT_NPCS, plugin.npcsToKill(clue));
+	}
+
 	private static ShortestCluePlugin carrying(Integer... itemIds)
 	{
 		return carrying(Set.of(itemIds));

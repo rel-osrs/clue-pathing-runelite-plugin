@@ -15,16 +15,12 @@ import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.MenuAction;
 import net.runelite.api.coords.WorldPoint;
-import net.runelite.api.dbtable.DBRowConfig;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.ScriptPreFired;
-import net.runelite.api.events.VarbitChanged;
-import net.runelite.api.gameval.DBTableID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarPlayerID;
-import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.RuneScapeProfileChanged;
@@ -32,7 +28,7 @@ import net.runelite.client.plugins.cluescrolls.clues.emote.STASHUnit;
 
 /**
  * Which STASH units are filled, remembered per account, since the game keeps no var for it. The newest news wins,
- * from the game's clue helper, the STASH chart (Watson's noticeboard opens it too) and the player searching a unit.
+ * from the STASH chart (Watson's noticeboard opens it too) and the player searching a unit.
  * Units are named by their object id, as in RuneLite's {@link STASHUnit}. Client thread.
  */
 public class StashUnits
@@ -94,8 +90,6 @@ public class StashUnits
 	 */
 	private final Map<Integer, Boolean> filled = new TreeMap<>();
 
-	private boolean helperChanged;
-
 	private STASHUnit searched;
 	private int searchedTick;
 	private Map<Integer, Integer> searchedItems;
@@ -142,7 +136,6 @@ public class StashUnits
 		filled.clear();
 		filled.putAll(decode(configManager.getRSProfileConfiguration(CONFIG_GROUP, CONFIG_KEY)));
 		searched = null;
-		helperChanged = true;
 	}
 
 	@Subscribe
@@ -152,46 +145,11 @@ public class StashUnits
 	}
 
 	@Subscribe
-	public void onVarbitChanged(final VarbitChanged event)
-	{
-		if (event.getVarbitId() == VarbitID.CLUEHELPER_HIDEYHOLE_FILLED
-			|| event.getVarpId() == VarPlayerID.CLUEHELPER_INFOBOX_CLUE)
-		{
-			// The two may arrive in either order, so they're read on the next tick
-			helperChanged = true;
-		}
-	}
-
-	@Subscribe
 	public void onGameTick(final GameTick event)
 	{
-		if (helperChanged)
-		{
-			helperChanged = false;
-			readHelper();
-		}
 		if (searched != null)
 		{
 			checkSearch();
-		}
-	}
-
-	/**
-	 * The game's clue helper tells whether the STASH unit of the clue it shows is filled.
-	 */
-	private void readHelper()
-	{
-		int row = client.getVarpValue(VarPlayerID.CLUEHELPER_INFOBOX_CLUE);
-		DBRowConfig rowConfig = row > 0 ? client.getDBRowConfig(row) : null;
-		if (rowConfig == null || rowConfig.getTableID() != DBTableID.CluehelperClueEmote.ID)
-		{
-			return;
-		}
-
-		Object[] unit = client.getDBTableField(row, DBTableID.CluehelperClueEmote.COL_HIDEY_HOLE_LOC, 0);
-		if (unit != null && unit.length > 0 && unit[0] instanceof Integer && UNITS.containsKey(unit[0]))
-		{
-			news((Integer) unit[0], client.getVarbitValue(VarbitID.CLUEHELPER_HIDEYHOLE_FILLED) == 1, "clue helper");
 		}
 	}
 
@@ -300,7 +258,7 @@ public class StashUnits
 		searched = null;
 	}
 
-	private static boolean isNear(WorldPoint player, STASHUnit unit)
+	static boolean isNear(WorldPoint player, STASHUnit unit)
 	{
 		for (WorldPoint point : unit.getWorldPoints())
 		{

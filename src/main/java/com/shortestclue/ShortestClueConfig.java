@@ -1,9 +1,13 @@
 package com.shortestclue;
 
+import java.awt.Color;
+import net.runelite.client.config.Alpha;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
 
 @ConfigGroup("shortestclue")
 public interface ShortestClueConfig extends Config
@@ -70,5 +74,44 @@ public interface ShortestClueConfig extends Config
 	default boolean remindStashPutBack()
 	{
 		return true;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "highlightColor",
+		name = "Highlight color",
+		description = "The color of the outlines on the monsters a kill step needs and on the STASH unit to visit, and of the STASH unit's text.",
+		position = 3
+	)
+	default Color highlightColor()
+	{
+		return Color.ORANGE;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "feelTileColor",
+		name = "Feel tile color",
+		description = "The color of the tile marked \"Feel\" on a hot/cold clue: where to feel the strange device next.",
+		position = 4
+	)
+	default Color feelTileColor()
+	{
+		return Color.CYAN;
+	}
+
+	@Range(min = 1, max = 100)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "feelMinCleared",
+		name = "Feel when it clears at least",
+		description = "On a hot/cold clue, a tile or teleport is suggested for feeling the strange device when a reading"
+			+ " there is expected to rule out at least this share of the spots still possible. Otherwise the path goes"
+			+ " to the nearest spot.",
+		position = 5
+	)
+	default int feelMinCleared()
+	{
+		return 10;
 	}
 }

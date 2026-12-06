@@ -196,7 +196,10 @@ public class DebugClueController
 		final Set<WorldPoint> dests;
 		try
 		{
-			dests = plugin.computeDestinations(clue);
+			// Where the key is on the map, the key alone marks the place
+			Set<WorldPoint> places = new java.util.HashSet<>(plugin.computeDestinations(clue));
+			places.removeAll(plugin.keyMapLocations());
+			dests = places;
 		}
 		catch (Exception e)
 		{
