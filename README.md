@@ -7,3 +7,8 @@ A RuneLite plugin that integrates with the Shortest Path plugin to find and disp
 
 - Automatically detects your current clue scroll step.
 - Calculates and sends the shortest path to the clue location using the Shortest Path plugin.
+
+## Testing
+
+See [docs/TESTING.md](docs/TESTING.md): the automated tests, the debug clue picker, and the separate
+`test-tools` branch with a test panel that can pretend items, STASH units and hot/cold clues.
