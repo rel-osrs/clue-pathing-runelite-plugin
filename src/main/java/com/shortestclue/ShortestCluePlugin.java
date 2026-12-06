@@ -712,11 +712,12 @@ public class ShortestCluePlugin extends Plugin
 		lastRealClue = real;
 
 		ClueScroll clue = debug().getFakeClue() != null ? debug().getFakeClue() : real;
-		hotCold.update(clue, hasAny(HotColdHelper.DEVICES));
+		// With hot/cold help off, a hot/cold clue paths to its spots like any other clue with several places
+		hotCold.update(config.hotColdHelp() ? clue : null, hasAny(HotColdHelper.DEVICES));
 		updateBarbarianSpirit(clue);
 		killOutlines.show(npcsToKill(clue));
 		showKeyOnMap(clue == null ? null : keyStepToGet(clue));
-		stashUnknown = config.requireItems() && clue instanceof EmoteClue
+		stashUnknown = config.requireItems() && config.askStashCheck() && clue instanceof EmoteClue
 			&& stashUnits.isUnknown(((EmoteClue) clue).getStashUnit());
 
 		// The items taken out of a STASH unit for the last step go back in first

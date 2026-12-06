@@ -76,16 +76,40 @@ public interface ShortestClueConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "askStashCheck",
+		name = "Ask to check STASH units",
+		description = "With Require items on, shows a box asking you to read Watson's noticeboard or the S.T.A.S.H chart"
+			+ " when it isn't known whether an emote clue's STASH unit holds its items.",
+		position = 3
+	)
+	default boolean askStashCheck()
+	{
+		return true;
+	}
+
 	@Alpha
 	@ConfigItem(
 		keyName = "highlightColor",
 		name = "Highlight color",
 		description = "The color of the outlines on the monsters a kill step needs and on the STASH unit to visit, and of the STASH unit's text.",
-		position = 3
+		position = 4
 	)
 	default Color highlightColor()
 	{
 		return Color.ORANGE;
+	}
+
+	@ConfigItem(
+		keyName = "hotColdHelp",
+		name = "Hot/cold clue help",
+		description = "On hot/cold clues, marks where to feel the strange device next (a tile nearby or a teleport's"
+			+ " landing). Off: the path goes to the nearest spot still possible.",
+		position = 5
+	)
+	default boolean hotColdHelp()
+	{
+		return true;
 	}
 
 	@Alpha
@@ -93,7 +117,7 @@ public interface ShortestClueConfig extends Config
 		keyName = "feelTileColor",
 		name = "Feel tile color",
 		description = "The color of the tile marked \"Feel\" on a hot/cold clue: where to feel the strange device next.",
-		position = 4
+		position = 6
 	)
 	default Color feelTileColor()
 	{
@@ -108,7 +132,7 @@ public interface ShortestClueConfig extends Config
 		description = "On a hot/cold clue, a tile or teleport is suggested for feeling the strange device when a reading"
 			+ " there is expected to rule out at least this share of the spots still possible. Otherwise the path goes"
 			+ " to the nearest spot.",
-		position = 5
+		position = 7
 	)
 	default int feelMinCleared()
 	{
