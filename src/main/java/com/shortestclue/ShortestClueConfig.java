@@ -22,7 +22,8 @@ public interface ShortestClueConfig extends Config
 	@ConfigItem(
 		keyName = "showDebugPanel",
 		name = "Show debug clue picker",
-		description = "Adds a sidebar panel that lets you force any clue to be treated as the active clue, for testing path integration.",
+		description = "Adds a sidebar panel that makes any clue<br>"
+			+ "the active one, for testing paths.",
 		position = 0,
 		section = debugSection
 	)
@@ -34,7 +35,9 @@ public interface ShortestClueConfig extends Config
 	@ConfigItem(
 		keyName = "showDebugMapIcons",
 		name = "Show clue icons on world map",
-		description = "While the debug picker is open, draws an icon on the world map at each currently filtered clue destination. Clicking an icon sets that clue as the active fake clue.",
+		description = "While the debug picker is open, shows each<br>"
+			+ "clue in its list on the world map. Click an<br>"
+			+ "icon to make that clue the active one.",
 		position = 1,
 		section = debugSection
 	)
@@ -46,7 +49,8 @@ public interface ShortestClueConfig extends Config
 	@ConfigItem(
 		keyName = "clearPathOnClueLost",
 		name = "Clear path when clue lost",
-		description = "Clears the displayed path when the active clue disappears (e.g. the clue scroll is stored or the step is completed).",
+		description = "Clears the path when the clue is gone<br>"
+			+ "(banked, or the step is done).",
 		position = 0
 	)
 	default boolean clearPathOnClueLost()
@@ -57,7 +61,8 @@ public interface ShortestClueConfig extends Config
 	@ConfigItem(
 		keyName = "requireItems",
 		name = "Require items",
-		description = "Asks Shortest Path to bring items needed for the clue step, visiting a bank when necessary.",
+		description = "Asks Shortest Path to bring the step's items,<br>"
+			+ "with a bank stop when needed.",
 		position = 1
 	)
 	default boolean requireItems()
@@ -68,7 +73,9 @@ public interface ShortestClueConfig extends Config
 	@ConfigItem(
 		keyName = "remindStashPutBack",
 		name = "Remind to put STASH items back",
-		description = "After taking an emote clue's items out of its STASH unit, paths back to the unit once the step is done. Going far away, teleporting, reading or picking up a clue skips it.",
+		description = "After you take an emote clue's items out of its<br>"
+			+ "STASH unit, paths back to put them away.<br>"
+			+ "Teleporting, going far or a new clue skips it.",
 		position = 2
 	)
 	default boolean remindStashPutBack()
@@ -79,8 +86,10 @@ public interface ShortestClueConfig extends Config
 	@ConfigItem(
 		keyName = "askStashCheck",
 		name = "Ask to check STASH units",
-		description = "With Require items on, shows a box asking you to read Watson's noticeboard or the S.T.A.S.H chart"
-			+ " when it isn't known whether an emote clue's STASH unit holds its items.",
+		description = "Shows a box asking you to read the STASH<br>"
+			+ "chart (or Watson's noticeboard) when it isn't<br>"
+			+ "known whether a STASH unit holds the items.<br>"
+			+ "Needs Require items.",
 		position = 3
 	)
 	default boolean askStashCheck()
@@ -92,7 +101,8 @@ public interface ShortestClueConfig extends Config
 	@ConfigItem(
 		keyName = "highlightColor",
 		name = "Highlight color",
-		description = "The color of the outlines on the monsters a kill step needs and on the STASH unit to visit, and of the STASH unit's text.",
+		description = "Color of the outlines on monsters to kill and<br>"
+			+ "on the STASH unit to visit.",
 		position = 4
 	)
 	default Color highlightColor()
@@ -103,8 +113,9 @@ public interface ShortestClueConfig extends Config
 	@ConfigItem(
 		keyName = "hotColdHelp",
 		name = "Hot/cold clue help",
-		description = "On hot/cold clues, marks where to feel the strange device next (a tile nearby or a teleport's"
-			+ " landing). Off: the path goes to the nearest spot still possible.",
+		description = "On hot/cold clues, marks where to feel the<br>"
+			+ "strange device next. Off: the path goes to<br>"
+			+ "the nearest spot still possible.",
 		position = 5
 	)
 	default boolean hotColdHelp()
@@ -116,7 +127,7 @@ public interface ShortestClueConfig extends Config
 	@ConfigItem(
 		keyName = "feelTileColor",
 		name = "Feel tile color",
-		description = "The color of the tile marked \"Feel\" on a hot/cold clue: where to feel the strange device next.",
+		description = "Color of the hot/cold Feel tile.",
 		position = 6
 	)
 	default Color feelTileColor()
@@ -129,9 +140,10 @@ public interface ShortestClueConfig extends Config
 	@ConfigItem(
 		keyName = "feelMinCleared",
 		name = "Feel when it clears at least",
-		description = "On a hot/cold clue, a tile or teleport is suggested for feeling the strange device when a reading"
-			+ " there is expected to rule out at least this share of the spots still possible. Otherwise the path goes"
-			+ " to the nearest spot.",
+		description = "Suggests a tile or teleport to feel on only if<br>"
+			+ "it should rule out at least this share of the<br>"
+			+ "spots left. Otherwise the path goes to the<br>"
+			+ "nearest spot.",
 		position = 7
 	)
 	default int feelMinCleared()
