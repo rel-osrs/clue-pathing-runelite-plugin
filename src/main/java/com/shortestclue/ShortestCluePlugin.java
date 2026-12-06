@@ -214,7 +214,11 @@ public class ShortestCluePlugin extends Plugin
 		// Prospector Percy (#48), redirect from the Falador mine stairs to inside the Motherlode Mine
 		Map.entry(new WorldPoint(3061, 3377, 0), new WorldPoint(3756, 5666, 0)),
 		// Elite coordinate west of the Tower of Voices, redirect from the overworld to inside Prifddinas
-		Map.entry(new WorldPoint(2222, 3331, 0), new WorldPoint(3246, 6083, 0))
+		Map.entry(new WorldPoint(2222, 3331, 0), new WorldPoint(3246, 6083, 0)),
+		// Daer Krand (DARN DRAKE), upstairs in the Sisterhood Sanctuary
+		Map.entry(new WorldPoint(3728, 3302, 0), new WorldPoint(3821, 9778, 2)),
+		// Sir Vyvin (Surviving.), on the second floor of Falador castle
+		Map.entry(new WorldPoint(2983, 3338, 0), new WorldPoint(2983, 3338, 2))
 	);
 
 	/**
