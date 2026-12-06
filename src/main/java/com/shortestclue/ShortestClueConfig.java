@@ -85,7 +85,7 @@ public interface ShortestClueConfig extends Config
 
 	@ConfigItem(
 		keyName = "askStashCheck",
-		name = "Ask to check STASH units",
+		name = "Watson reminder",
 		description = "Shows a box asking you to read the STASH<br>"
 			+ "chart (or Watson's noticeboard) when it isn't<br>"
 			+ "known whether a STASH unit holds the items.<br>"
