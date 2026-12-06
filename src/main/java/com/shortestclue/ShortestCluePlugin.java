@@ -21,6 +21,8 @@ import net.runelite.api.Item;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.client.callback.ClientThread;
@@ -117,6 +119,9 @@ public class ShortestCluePlugin extends Plugin
 	private StashOutline stashOutline;
 
 	private DebugClueController debugController;
+
+	/** The real clue last seen, to tell when another one is picked up or read. */
+	private ClueScroll lastRealClue;
 
 	@Inject
 	private KillOutlines killOutlines;
@@ -674,6 +679,18 @@ public class ShortestCluePlugin extends Plugin
 	}
 
 	@Subscribe
+	public void onWidgetLoaded(WidgetLoaded event)
+	{
+		int group = event.getGroupId();
+		if (group == InterfaceID.TRAIL_CLUETEXT || (group >= InterfaceID.TRAIL_MAP01 && group <= InterfaceID.TRAIL_MAP11))
+		{
+			// A real clue scroll read (the same clue again too, such as a hot/cold clue read again): it is the active
+			// clue again, not the debug picker's fake one
+			debug().clearFakeClue();
+		}
+	}
+
+	@Subscribe
 	public void onGameTick(final GameTick event)
 	{
 		if (itemsQuery != null && ++itemsQueryTicks > ITEMS_QUERY_TICKS)
@@ -686,7 +703,15 @@ public class ShortestCluePlugin extends Plugin
 			}
 		}
 
-		ClueScroll clue = debug().getFakeClue() != null ? debug().getFakeClue() : clueService.getClue();
+		ClueScroll real = clueService.getClue();
+		if (real != null && real != lastRealClue)
+		{
+			// Another real clue, picked up or read: it wins over the debug picker's fake one
+			debug().clearFakeClue();
+		}
+		lastRealClue = real;
+
+		ClueScroll clue = debug().getFakeClue() != null ? debug().getFakeClue() : real;
 		hotCold.update(clue, hasAny(HotColdHelper.DEVICES));
 		updateBarbarianSpirit(clue);
 		killOutlines.show(npcsToKill(clue));

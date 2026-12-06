@@ -153,6 +153,18 @@ public class DebugClueController
 		}
 	}
 
+	/**
+	 * Drops the fake clue, when a real clue is read or picked up: the real clue is the active one again, so the
+	 * picker (or a press on one of its world map icons) can't leave a real clue ignored.
+	 */
+	public void clearFakeClue()
+	{
+		if (this.fakeClue != null)
+		{
+			setFakeClue(null);
+		}
+	}
+
 	public ClueScroll getFakeClue()
 	{
 		return this.fakeClue;
