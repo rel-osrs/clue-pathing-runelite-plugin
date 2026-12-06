@@ -97,7 +97,7 @@ public interface ShortestClueConfig extends Config
 	)
 	default Color highlightColor()
 	{
-		return Color.ORANGE;
+		return new Color(0, 200, 255);
 	}
 
 	@ConfigItem(
@@ -121,7 +121,7 @@ public interface ShortestClueConfig extends Config
 	)
 	default Color feelTileColor()
 	{
-		return Color.CYAN;
+		return new Color(0, 200, 255);
 	}
 
 	@Range(min = 1, max = 100)
